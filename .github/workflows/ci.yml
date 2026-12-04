@@ -113,7 +113,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - if: runner.os == 'Linux'
-        run: sudo apt-get install --yes --no-install-recommends clang-tidy
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends clang-tidy
       - if: runner.os == 'macOS'
         run: brew install llvm
       - run: just c-check
