@@ -527,7 +527,7 @@ mod tests {
         let mut pad = Pad {
             index: 0,
             name: "pad".to_owned(),
-            buttons: [0.0; 17],
+            buttons: [0.0; 18],
             axes: [0.0; 4],
         };
         assert!(katui_rt::gamepad::held_keys(&[pad.clone()], &super::ARCADE_KEYS).is_empty());

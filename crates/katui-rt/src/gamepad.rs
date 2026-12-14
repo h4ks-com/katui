@@ -5,7 +5,8 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use gilrs::{Axis, Button, Gilrs};
+use gilrs::ev::state::ButtonData;
+use gilrs::{Axis, Button, Gamepad, Gilrs};
 use katui_proto::input::Key;
 
 /// How long the reading thread waits for an event before it checks again.
@@ -37,6 +38,8 @@ pub enum PadButton {
     Right = 15,
     /// The logo button in the middle.
     Home = 16,
+    /// A click of the touchpad on a `PlayStation` pad. Only macOS reports it.
+    Touchpad = 17,
 }
 
 /// A stick axis, numbered as the standard gamepad layout numbers it.
@@ -79,6 +82,12 @@ const AXES: [(Axis, bool); 4] = [
     (Axis::RightStickY, true),
 ];
 
+const SONY: u16 = 0x054c;
+
+/// The HID button page and the number `PlayStation` pads give the touchpad.
+/// gilrs has no name for that button, so we have to find it by its code.
+const TOUCHPAD_CODE: u32 = 0x0009_000e;
+
 /// One controller at one moment.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pad {
@@ -87,7 +96,7 @@ pub struct Pad {
     /// What the controller calls itself.
     pub name: String,
     /// How far each button is down, from 0 to 1, in [`PadButton`] order.
-    pub buttons: [f32; 17],
+    pub buttons: [f32; 18],
     /// Each stick axis from -1 to 1, down and right positive, in
     /// [`PadAxis`] order.
     pub axes: [f32; 4],
@@ -218,19 +227,33 @@ fn snapshot(gilrs: &Gilrs) -> Vec<Pad> {
     gilrs
         .gamepads()
         .filter(|(_, pad)| pad.is_connected())
-        .map(|(id, pad)| Pad {
-            index: usize::from(id),
-            name: pad.name().to_owned(),
-            buttons: BUTTONS.map(|button| {
-                pad.button_data(button)
-                    .map_or(0.0, gilrs::ev::state::ButtonData::value)
-            }),
-            axes: AXES.map(|(axis, flip)| {
-                let value = pad.value(axis);
-                if flip { -value } else { value }
-            }),
+        .map(|(id, pad)| {
+            let mut buttons = [0.0; 18];
+            for (value, button) in buttons.iter_mut().zip(BUTTONS) {
+                *value = pad.button_data(button).map_or(0.0, ButtonData::value);
+            }
+            let [.., touchpad] = &mut buttons;
+            *touchpad = f32::from(touchpad_clicked(&pad));
+            Pad {
+                index: usize::from(id),
+                name: pad.name().to_owned(),
+                buttons,
+                axes: AXES.map(|(axis, flip)| {
+                    let value = pad.value(axis);
+                    if flip { -value } else { value }
+                }),
+            }
         })
         .collect()
+}
+
+fn touchpad_clicked(pad: &Gamepad<'_>) -> bool {
+    cfg!(target_os = "macos")
+        && pad.vendor_id() == Some(SONY)
+        && pad
+            .state()
+            .buttons()
+            .any(|(code, data)| code.into_u32() == TOUCHPAD_CODE && data.is_pressed())
 }
 
 #[cfg(test)]
@@ -243,7 +266,7 @@ mod tests {
         let mut pad = Pad {
             index: 0,
             name: "pad".to_owned(),
-            buttons: [0.0; 17],
+            buttons: [0.0; 18],
             axes,
         };
         for button in buttons {
