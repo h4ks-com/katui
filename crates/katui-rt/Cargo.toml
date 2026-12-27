@@ -19,7 +19,11 @@ gilrs = { workspace = true, optional = true }
 
 [features]
 # game controllers through gilrs; on Linux this needs libudev
-gamepad = ["dep:gilrs"]
+gamepad = ["dep:gilrs", "dep:hidapi"]
+
+# PlayStation pads over Bluetooth, whose reports gilrs cannot read on macOS
+[target.'cfg(target_os = "macos")'.dependencies]
+hidapi = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 # maps shared memory frames, which macOS will not take through write()

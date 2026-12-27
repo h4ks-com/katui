@@ -2,15 +2,46 @@
 //! system on a thread of our own and hand out snapshots in the standard
 //! layout of the browser Gamepad API.
 
+use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
 
 use gilrs::ev::state::ButtonData;
-use gilrs::{Axis, Button, Gamepad, Gilrs};
+use gilrs::{Axis, Button, EventType, Gamepad, Gilrs};
 use katui_proto::input::Key;
+
+#[cfg(target_os = "macos")]
+mod playstation;
+
+/// Only macOS hides a `PlayStation` pad's controls from gilrs.
+#[cfg(not(target_os = "macos"))]
+mod playstation {
+    use super::Reading;
+
+    pub(super) struct Raw;
+
+    impl Raw {
+        pub(super) fn new() -> Self {
+            Self
+        }
+
+        pub(super) fn refresh(&mut self) {}
+
+        pub(super) fn is_reading(&self) -> bool {
+            false
+        }
+
+        pub(super) fn reading(&self, _product: u16, _nth: usize) -> Option<Reading> {
+            None
+        }
+    }
+}
 
 /// How long the reading thread waits for an event before it checks again.
 const POLL: Duration = Duration::from_millis(50);
+
+/// How often we look at the pads we read raw, which tell gilrs nothing.
+const RAW_POLL: Duration = Duration::from_millis(4);
 
 /// A button, numbered as the standard gamepad layout numbers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,6 +131,14 @@ pub struct Pad {
     /// Each stick axis from -1 to 1, down and right positive, in
     /// [`PadAxis`] order.
     pub axes: [f32; 4],
+}
+
+/// The buttons and axes of a pad we read without gilrs, laid out as in
+/// [`Pad`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Reading {
+    buttons: [f32; 18],
+    axes: [f32; 4],
 }
 
 impl Pad {
@@ -205,15 +244,26 @@ where
 }
 
 fn read<F: FnMut(&[Pad]) -> bool>(mut gilrs: Gilrs, mut on_change: F) {
+    let mut raw = playstation::Raw::new();
     let mut last = Vec::new();
     loop {
-        if gilrs.next_event_blocking(Some(POLL)).is_none() {
-            continue;
+        let poll = if raw.is_reading() { RAW_POLL } else { POLL };
+        match gilrs.next_event_blocking(Some(poll)) {
+            Some(first) => {
+                // a controller in use reports without pause, so we take only
+                // the events already queued and never wait for a quiet moment
+                let mut plugged = plugs(&first.event);
+                while let Some(event) = gilrs.next_event() {
+                    plugged |= plugs(&event.event);
+                }
+                if plugged {
+                    raw.refresh();
+                }
+            }
+            None if raw.is_reading() => {}
+            None => continue,
         }
-        // a controller in use reports without pause, so we take only the
-        // events already queued and never wait for a quiet moment
-        while gilrs.next_event().is_some() {}
-        let pads = snapshot(&gilrs);
+        let pads = snapshot(&gilrs, &raw);
         if pads != last {
             if !on_change(&pads) {
                 return;
@@ -223,28 +273,46 @@ fn read<F: FnMut(&[Pad]) -> bool>(mut gilrs: Gilrs, mut on_change: F) {
     }
 }
 
-fn snapshot(gilrs: &Gilrs) -> Vec<Pad> {
+fn plugs(event: &EventType) -> bool {
+    matches!(event, EventType::Connected | EventType::Disconnected)
+}
+
+fn snapshot(gilrs: &Gilrs, raw: &playstation::Raw) -> Vec<Pad> {
+    let mut seen: HashMap<u16, usize> = HashMap::new();
     gilrs
         .gamepads()
         .filter(|(_, pad)| pad.is_connected())
-        .map(|(id, pad)| {
-            let mut buttons = [0.0; 18];
-            for (value, button) in buttons.iter_mut().zip(BUTTONS) {
-                *value = pad.button_data(button).map_or(0.0, ButtonData::value);
+        .map(|(id, gamepad)| {
+            let mut pad = from_gilrs(usize::from(id), &gamepad);
+            if let (Some(SONY), Some(product)) = (gamepad.vendor_id(), gamepad.product_id()) {
+                let nth = seen.entry(product).or_default();
+                if let Some(reading) = raw.reading(product, *nth) {
+                    pad.buttons = reading.buttons;
+                    pad.axes = reading.axes;
+                }
+                *nth += 1;
             }
-            let [.., touchpad] = &mut buttons;
-            *touchpad = f32::from(touchpad_clicked(&pad));
-            Pad {
-                index: usize::from(id),
-                name: pad.name().to_owned(),
-                buttons,
-                axes: AXES.map(|(axis, flip)| {
-                    let value = pad.value(axis);
-                    if flip { -value } else { value }
-                }),
-            }
+            pad
         })
         .collect()
+}
+
+fn from_gilrs(index: usize, pad: &Gamepad<'_>) -> Pad {
+    let mut buttons = [0.0; 18];
+    for (value, button) in buttons.iter_mut().zip(BUTTONS) {
+        *value = pad.button_data(button).map_or(0.0, ButtonData::value);
+    }
+    let [.., touchpad] = &mut buttons;
+    *touchpad = f32::from(touchpad_clicked(pad));
+    Pad {
+        index,
+        name: pad.name().to_owned(),
+        buttons,
+        axes: AXES.map(|(axis, flip)| {
+            let value = pad.value(axis);
+            if flip { -value } else { value }
+        }),
+    }
 }
 
 fn touchpad_clicked(pad: &Gamepad<'_>) -> bool {
