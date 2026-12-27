@@ -538,30 +538,6 @@ fn crop_rect(area: CellBox, visible: CellBox, cell: (u32, u32)) -> PixelRect {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use katui_draw::{TextEngine, bundled_fonts};
-
-    use super::{CellPixels, Ui, UiOptions};
-    use crate::element::{Element, Length};
-
-    #[test]
-    fn a_second_render_shapes_no_text() {
-        let engine = TextEngine::new(bundled_fonts()).expect("the bundled fonts parse");
-        let mut ui: Ui<u32> = Ui::new(engine, UiOptions::default());
-        let root = Element::column([Element::text("message")]).width(Length::Fill);
-        let cell = CellPixels {
-            width: 10,
-            height: 20,
-        };
-        ui.render(&root, (400, 240), cell);
-        let shaped = ui.text.shape_count();
-        assert!(shaped > 0);
-        ui.render(&root, (400, 240), cell);
-        assert_eq!(ui.text.shape_count(), shaped);
-    }
-}
-
 /// Which element the pointer is over, so moving onto another one sends
 /// the leave message of the last and the hover message of the next.
 #[derive(Debug)]
@@ -598,5 +574,29 @@ impl<M: Clone + 'static> Hover<M> {
             sent.extend(hit.on_hover);
         }
         sent
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use katui_draw::{TextEngine, bundled_fonts};
+
+    use super::{CellPixels, Ui, UiOptions};
+    use crate::element::{Element, Length};
+
+    #[test]
+    fn a_second_render_shapes_no_text() {
+        let engine = TextEngine::new(bundled_fonts()).expect("the bundled fonts parse");
+        let mut ui: Ui<u32> = Ui::new(engine, UiOptions::default());
+        let root = Element::column([Element::text("message")]).width(Length::Fill);
+        let cell = CellPixels {
+            width: 10,
+            height: 20,
+        };
+        ui.render(&root, (400, 240), cell);
+        let shaped = ui.text.shape_count();
+        assert!(shaped > 0);
+        ui.render(&root, (400, 240), cell);
+        assert_eq!(ui.text.shape_count(), shaped);
     }
 }
