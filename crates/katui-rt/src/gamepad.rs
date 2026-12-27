@@ -20,6 +20,8 @@ mod playstation {
 
     pub(super) struct Raw;
 
+    // the methods keep the macOS reader's shape, so the watcher calls both alike
+    #[allow(clippy::unused_self)]
     impl Raw {
         pub(super) fn new() -> Self {
             Self
