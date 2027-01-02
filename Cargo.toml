@@ -33,12 +33,12 @@ categories = ["command-line-interface", "gui"]
 keywords = ["terminal", "tui", "kitty-graphics", "ratatui"]
 
 [workspace.dependencies]
-base64 = "0.22"
+base64 = "0.23.1"
 cosmic-text = "0.19"
-crossterm_winapi = "0.9"
-flate2 = "1"
-simd-adler32 = "0.3"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+crossterm_winapi = "0.9.1"
+flate2 = "1.2.0"
+simd-adler32 = "0.3.10"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 katui-app = { path = "crates/katui-app", version = "0.6.1" }
 katui-bindings = { path = "bindings/core" }
 katui-content = { path = "crates/katui-content", version = "0.6.1" }
@@ -52,20 +52,20 @@ katui-rt = { path = "crates/katui-rt", version = "0.6.1" }
 katui-scene = { path = "crates/katui-scene", version = "0.6.1" }
 katui-ui = { path = "crates/katui-ui", version = "0.6.1" }
 katui-widgets = { path = "crates/katui-widgets", version = "0.6.1" }
-pulldown-cmark = { version = "0.13", default-features = false }
-ratatui = { version = "0.30", default-features = false }
-signal-hook = { version = "0.3", default-features = false }
+pulldown-cmark = { version = "0.13.6", default-features = false }
+ratatui = { version = "0.30.2", default-features = false }
+signal-hook = { version = "0.4.7", default-features = false }
 scraper = { version = "0.29", default-features = false }
-ego-tree = "0.11"
-memmap2 = "0.9"
-rustix = { version = "1", default-features = false, features = ["std", "termios", "event", "pty", "fs", "shm"] }
-taffy = "0.15"
-thiserror = "2"
-gilrs = "0.11"
-hidapi = { version = "2.6", default-features = false, features = ["macos-shared-device"] }
+ego-tree = "0.11.1"
+memmap2 = "0.9.12"
+rustix = { version = "1.1.7", default-features = false, features = ["std", "termios", "event", "pty", "fs", "shm"] }
+taffy = "0.17.0"
+thiserror = "2.0.31"
+gilrs = "0.11.2"
+hidapi = { version = "2.6.7", default-features = false, features = ["macos-shared-device"] }
 tiny-skia = "0.12"
-unicode-segmentation = "1"
-unicode-width = { version = "0.2", default-features = false }
+unicode-segmentation = "1.14.0"
+unicode-width = { version = "0.2.3", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

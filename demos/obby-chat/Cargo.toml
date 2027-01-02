@@ -12,7 +12,7 @@ publish = false
 [workspace]
 
 [dependencies]
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 katui-draw = { path = "../../crates/katui-draw" }
 katui-present = { path = "../../crates/katui-present" }
 katui-proto = { path = "../../crates/katui-proto" }
@@ -20,7 +20,7 @@ katui-rt = { path = "../../crates/katui-rt" }
 katui-scene = { path = "../../crates/katui-scene" }
 katui-ui = { path = "../../crates/katui-ui" }
 katui-widgets = { path = "../../crates/katui-widgets" }
-obby-client = "0.3"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-ureq = { version = "3", default-features = false, features = ["rustls"] }
-webpki-roots = "1"
+obby-client = "0.8.2"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+ureq = { version = "3.6.1", default-features = false, features = ["rustls"] }
+webpki-roots = "1.0.12"
